@@ -32,7 +32,7 @@ class SimpleDescriptionProvider implements DescriptionProvider {
 		}
 
 		$paragraphs = [];
-		if ( preg_match_all( '#<p>.*?</p>#is', $myText, $paragraphs ) ) {
+		if ( preg_match_all( '#<p\b[^>]*>.*?</p>#is', $myText, $paragraphs ) ) {
 			foreach ( $paragraphs[0] as $paragraph ) {
 				$paragraph = trim( strip_tags( $paragraph ) );
 				if ( !$paragraph ) {

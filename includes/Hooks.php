@@ -3,6 +3,7 @@
 namespace MediaWiki\Extension\Description2;
 
 use Config;
+use MediaWiki\Content\WikitextContent;
 use OutputPage;
 use Parser;
 use ParserOutput;
@@ -19,7 +20,7 @@ use ParserOutput;
  */
 
 class Hooks implements
-	\MediaWiki\Hook\ParserAfterTidyHook,
+	\MediaWiki\Content\Hook\ContentAlterParserOutputHook,
 	\MediaWiki\Hook\ParserFirstCallInitHook,
 	\MediaWiki\Hook\OutputPageParserOutputHook
 {
@@ -47,29 +48,27 @@ class Hooks implements
 	}
 
 	/**
-	 * @link https://www.mediawiki.org/wiki/Manual:Hooks/ParserAfterTidy
-	 * @param Parser $parser The parser.
-	 * @param string &$text The page text.
-	 * @return bool
+	 * Derive the description from the page's HTML once either parser has
+	 * rendered it.
+	 *
+	 * @link https://www.mediawiki.org/wiki/Manual:Hooks/ContentAlterParserOutput
+	 * @param \MediaWiki\Content\Content $content
+	 * @param \MediaWiki\Title\Title $title
+	 * @param ParserOutput $parserOutput
 	 */
-	public function onParserAfterTidy( $parser, &$text ) {
-		$parserOutput = $parser->getOutput();
-
-		// Avoid running the algorithm on interface messages which may waste time
-		if ( $parser->getOptions()->getInterfaceMessage() ) {
-			return true;
+	public function onContentAlterParserOutput( $content, $title, $parserOutput ) {
+		if ( !( $content instanceof WikitextContent ) || !$parserOutput->hasText() ) {
+			return;
 		}
 
-		// Avoid running the algorithm multiple times if we already have determined the description. This may happen
-		// on file pages.
-		$description = $parserOutput->getPageProperty( 'description' );
-		if ( $description ) {
-			return true;
+		// A {{#description2:}} call on the page takes precedence.
+		if ( $parserOutput->getPageProperty( 'description' ) !== null ) {
+			return;
 		}
 
-		$desc = $this->descriptionProvider->derive( $text );
+		$desc = $this->descriptionProvider->derive( $parserOutput->getContentHolderText() );
 		if ( !$desc ) {
-			return true;
+			return;
 		}
 
 		if ( $this->maxChars > 0 ) {
@@ -82,8 +81,7 @@ class Hooks implements
 			}
 		}
 
-		Description2::setDescription( $parser, $desc );
-		return true;
+		$parserOutput->setPageProperty( 'description', $desc );
 	}
 
 	/**
